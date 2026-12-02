@@ -80,6 +80,27 @@
 - どこまで進んだか：基礎 / 実装 / 発展1 / 発展2
 - やったこと：
 - 基礎の記録（動作・公開範囲・構成・月額試算。実装・発展1・発展2 は下の欄に書きます）：
+  - 動作：2026-12-02 05:11（UTC）に画面から 2 回質問した。ログの `Using model:` は 2 回とも `us.amazon.nova-lite-v1:0`。usage は 1 回目が入力 7・出力 484 トークン、2 回目が入力 502・出力 512 トークン（2 回目は前の会話も入力に入るので入力が増えた。出力は上限の 512 に達し、`stopReason` は `max_tokens`）。REPORT の実行時間は 5359.98 ms と 4428.11 ms、メモリは 128 MB のうち 90 MB を使用。
+  - 公開範囲：
+    - 画面：CloudFront の URL で配信。ログインできるのは `allowed_emails` に書いた 1 アドレスだけ。Cognito のユーザープールが `allow_admin_create_user_only = true` なので、画面からのサインアップはできない（ユーザーは Terraform の `aws_cognito_user.allowed[0]` で作られる）。画面の S3 バケットは公開アクセスを止め、CloudFront 経由（`aws_cloudfront_origin_access_control`）でだけ読まれる。
+    - API：`/chat` の POST は `authorization = "COGNITO_USER_POOLS"`。ログインのトークンなしで `curl` すると `HTTP/2 401` が返り、Lambda のログには何も出なかった（API Gateway の段階で止まる）。認証なしで通るのは OPTIONS（ブラウザの CORS の事前確認）だけ。
+    - ログインしないとできないこと：質問を送ること（Lambda と Bedrock を呼ぶこと）。
+  - 構成（`terraform state list` は 44 行。うち `data.` の 8 行は読み取りだけで、作ったリソースは 36 個＝apply の 36 added と一致）：
+    - 画面の配信（CDN）：`aws_cloudfront_distribution.website`、`aws_cloudfront_origin_access_control.website`
+    - 画面ファイルの保存：`aws_s3_bucket.website` と、その公開ブロック・ポリシー・CORS 設定、`aws_s3_object.index_html`・`config_js`・`frontend["assets/..."]`（js と css）
+    - 利用者の認証：`aws_cognito_user_pool.chatbot`、`aws_cognito_user_pool_client.chatbot`、`aws_cognito_user.allowed[0]`
+    - API の入口：`aws_api_gateway_rest_api.chatbot`、`aws_api_gateway_resource.chat`、`aws_api_gateway_method.chat_post`、`aws_api_gateway_authorizer.cognito`、`aws_api_gateway_stage.prod` ほか（OPTIONS 用の method・integration・response、エラー時の CORS の `gateway_response`）
+    - アプリの処理：`aws_lambda_function.chat`、`aws_lambda_permission.api_gateway`（API Gateway から呼んでよい許可）、`aws_iam_role.chat_lambda`
+    - 回答の生成：Bedrock 自体は Terraform では作らない。`aws_iam_role_policy.chat_lambda_bedrock`（`bedrock:InvokeModel` などと、共有ロールを引き受ける `sts:AssumeRole`）と、Lambda の環境変数 `MODEL_ID`・`SHARED_BEDROCK_ROLE_ARN` で呼ぶ
+    - ログ：`aws_cloudwatch_log_group.chat_lambda`、`aws_iam_role_policy_attachment.chat_lambda_basic`（ログを書く権限）
+  - 月額試算（Bedrock の Nova Lite の分だけ）：
+    - 単価：us-east-1 のオンデマンド（標準）で、入力 $0.06・出力 $0.24／100万トークン。AWS の Price List（2026-12-01 版の us-east-1）で Claude Code が確かめた。講義 p.90〜91 の値と同じ。
+    - 前提：月 20,000 回（100人 × 1日10回 × 20日）。
+    - 式：月額 ＝ 回数 ×（入力トークン数 × 入力単価 ＋ 出力トークン数 × 出力単価）
+    - 1回目と同じ形（入力 7・出力 484）：20,000 ×（7 × 0.06 ＋ 484 × 0.24）÷ 100万 ＝ 約 $2.33／月
+    - 2回目と同じ形（入力 502・出力 512）：20,000 ×（502 × 0.06 ＋ 512 × 0.24）÷ 100万 ＝ 約 $3.06／月
+    - 会話が続くと前のやりとりも入力に入るので、入力トークンは回を追うごとに増える。出力は上限 512 で頭打ちになるので、長い会話ほど入力の分が効いてくる。
+    - Lambda・API Gateway・CloudFront・S3・Cognito・CloudWatch Logs の料金はこの金額に入っていない（無料枠を使う前の金額は別に確かめる）。
 - AI ツールを使った箇所と、自分で確かめた範囲：
 - 気づき・疑問：
 
