@@ -4,20 +4,71 @@
 
 <!-- アカウント ID・メールアドレス・トークン・パスワード・画面の URL は書かないでください。`aws sts get-caller-identity` の `Arn` にはメールアドレスが含まれるので貼りません。plan は、problem.md の STEP 3 の手順 5 のコマンド（`terraform show -no-color day7.tfplan | sed ...`）の結果から貼ります。終わらなかった STEP は、空欄のままでかまいません。 -->
 
-- STEP 3 の plan の最後の行：
+- STEP 3 の plan の最後の行：`Plan: 36 to add, 0 to change, 0 to destroy.`
 - STEP 3 の plan のうち、`aws_lambda_function.chat` のブロック（`# aws_lambda_function.chat will be created` の行から、対応する `}` まで）：
 
 ```text
+  # aws_lambda_function.chat will be created
+  + resource "aws_lambda_function" "chat" {
+      + architectures                  = (known after apply)
+      + arn                            = (known after apply)
+      + code_sha256                    = (known after apply)
+      + filename                       = "./.build/chat_lambda.zip"
+      + function_name                  = "simplechat-chat"
+      + handler                        = "index.lambda_handler"
+      + id                             = (known after apply)
+      + invoke_arn                     = (known after apply)
+      + last_modified                  = (known after apply)
+      + memory_size                    = 128
+      + package_type                   = "Zip"
+      + publish                        = false
+      + qualified_arn                  = (known after apply)
+      + qualified_invoke_arn           = (known after apply)
+      + region                         = "us-east-1"
+      + reserved_concurrent_executions = -1
+      + response_streaming_invoke_arn  = (known after apply)
+      + role                           = (known after apply)
+      + runtime                        = "python3.14"
+      + signing_job_arn                = (known after apply)
+      + signing_profile_version_arn    = (known after apply)
+      + skip_destroy                   = false
+      + source_code_hash               = "97za2F2JQ5p2DkQFhVZZKgsRebHPG5rElraaqnXIPoM="
+      + source_code_size               = (known after apply)
+      + tags_all                       = {
+          + "Environment" = "Dev"
+          + "ManagedBy"   = "Terraform"
+          + "Project"     = "simplechat"
+        }
+      + timeout                        = 30
+      + version                        = (known after apply)
 
+      + environment {
+          + variables = {
+              + "MODEL_ID"                = "us.amazon.nova-lite-v1:0"
+              + "SHARED_BEDROCK_ROLE_ARN" = "arn:aws:iam::<ACCOUNT_ID>:role/simplechat-shared-bedrock"
+            }
+        }
+
+      + ephemeral_storage (known after apply)
+
+      + logging_config (known after apply)
+
+      + tracing_config (known after apply)
+    }
 ```
 
-- STEP 4 の apply の最後の行：
-- STEP 4 の `cloudfront_distribution_id`：
-- STEP 5 のログイン前の API の結果（`curl` の 1 行目）：
+- STEP 4 の apply の最後の行：`Apply complete! Resources: 36 added, 0 changed, 0 destroyed.`
+- STEP 4 の `cloudfront_distribution_id`：`E2I21KM2OOJKQF`
+- STEP 5 のログイン前の API の結果（`curl` の 1 行目）：`HTTP/2 401`
 - STEP 5 の Lambda のログ（STEP 5 の手順 7 のコマンドで表示された行）：
 
 ```text
-
+2026-12-02T05:11:27.927000+00:00 2026/12/02/[$LATEST]036e5090619c4e7eaa8a20ce5d8d2bfe Using model: us.amazon.nova-lite-v1:0
+2026-12-02T05:11:31.547000+00:00 2026/12/02/[$LATEST]036e5090619c4e7eaa8a20ce5d8d2bfe Bedrock response: {"output": {"message": {"content": [{"text": "ノーベル賞の受賞式や関連イベントに出席し、写真を撮ることは多くの人にとって魅力的な体験です。以下に、ノーベル賞関連のイベントや受賞式の写真を撮るためのヒントをいくつか紹介します。\n\n### ヒント\n\n1. **許可を得る**:\n    - 撮影には公式の許可が必要な場合があります。イベント主催者や公式ウェブサイトで撮影に関する規則を確認しましょう。\n\n2. **プロカメラマンのガイド**:\n    - プロカメラマンのワークショップやガイドブックを参考にすると、最高の瞬間を捉えることができます。\n\n3. **機材の準備**:\n    - 高性能カメラと望遠レンズを持っていきましょう。明るい場所での撮影になることが多いため、光の管理が重要です。\n\n4. **予備バッテリー**:\n    - 長時間のイベントでは予備のバッテリーが必須です。\n\n5. **撮影ポジション**:\n    - 公式発表や受賞スピーチが行われる場所の近くに座席を確保しておくと良いでしょう。\n\n6. **フラッシュの使用**:\n    - 公式イベントではフラッシュの使用が禁止されていることが多いので、カメラの設定をあらかじめ確認しておきましょう。\n\n7. **ポートレート撮影**:\n    - 受賞者やスピーチを行う人のポートレート写真を撮る際には、相手に敬意を払い、タイミングを見計らってシャッターを押しましょう。\n\n8. **事前情報**:\n    - 受賞者が誰なのか、スピーチの時間帯や内容を事前に調べておくと、より的確なタイミングでシャッターを押せます。\n\n### イベント情報\n\nノーベル賞関連のイベントは一般的に年末に開催されます。ウェブサイトやニュースで最新情報を確認し、チケットやビザなどの必要な手続きを済ませておくことが大切です。\n\n### ウェブサイト\n\n- [ノーベル賞公式サイト](https://www.nobelprize.org/)\n- [スウェーデン政府観光局](https://www.sweden.se/travel-and-tourism/)\n\nぜひ、これらのヒントを参考にして、素敵な写真を撮ってください。"}], "role": "assistant"}}, "stopReason": "end_turn", "usage": {"inputTokens": 7, "outputTokens": 484, "totalTokens": 491, "cacheReadInputTokenCount": 0, "cacheWriteInputTokenCount": 0}}
+2026-12-02T05:11:31.568000+00:00 2026/12/02/[$LATEST]036e5090619c4e7eaa8a20ce5d8d2bfe REPORT RequestId: 8508df98-599c-4030-be63-7dd48d84e280	Duration: 5359.98 ms	Billed Duration: 5716 ms	Memory Size: 128 MB	Max Memory Used: 90 MB	Init Duration: 355.15 ms
+2026-12-02T05:11:49.040000+00:00 2026/12/02/[$LATEST]036e5090619c4e7eaa8a20ce5d8d2bfe Using model: us.amazon.nova-lite-v1:0
+2026-12-02T05:11:53.454000+00:00 2026/12/02/[$LATEST]036e5090619c4e7eaa8a20ce5d8d2bfe Bedrock response: {"output": {"message": {"content": [{"text": "ノーベル賞は世界最高の栄誉の一つであり、その受賞は非常に競争が激しいです。ノーベル賞を受賞するためには、卓越した研究業績や社会に大きな影響を与える発明、貢献が必要です。以下に、ノーベル賞受賞に向けての一般的なアプローチをいくつか紹介します。\n\n### 1. 卓越した研究を行う\nノーベル賞は科学的発見や重要な貢献に対して与えられる賞です。そのため、卓越した研究を行い、新たな発見や理論を提案することが重要です。\n\n- **研究のテーマを選ぶ**: 物理学、化学、生理学または医学、文学、平和、経済学のいずれかの分野で卓越した業績を残すことが求められます。\n- **研究の質を高める**: 研究の質を高めるには、長期的な研究計画を立て、専門家や同僚からのフィードバックを取り入れ、研究の精度と信頼性を高めることが重要です。\n\n### 2. 論文を発表する\n研究成果を発表することで、その価値が広く認識され、他の研究者や専門家からの評価を得ることができます。\n\n- **査読付きの学術雑誌に投稿する**: 高品質の研究は、査読付きの学術誌に投稿することが重要です。査読を通じて、研究の質と重要性が評価されます。\n- **国際会議で発表する**: 国際会議で研究を発表することで、さらなる評価やフィードバックを得ることができます。\n\n### 3. 業績を広く知らしめる\nノーベル賞受賞者は、その業績が広く認識されていることが多く、受賞に至ります。\n\n- **メディアやインタビューに対応する**: メディアやインタビューを通じて、研究の重要性や社会への影響について語ることで、業績を広く知らしめることができます。\n- **コラボレーションや共同研究を行う**: 他の研究者や組織とのコラボレーションや共同研究を行うことで、研究の範囲を広げ、業績を高めることができます。\n\n### 4. 継続的な努力\nノーベル賞を受賞するには、長期的な努力と継続的な研究が必要です。\n\n- **研究への情熱を持ち続ける**: 研究への情熱と探究心を持ち続けることが重要です。新しい"}], "role": "assistant"}}, "stopReason": "max_tokens", "usage": {"inputTokens": 502, "outputTokens": 512, "totalTokens": 1014, "cacheReadInputTokenCount": 0, "cacheWriteInputTokenCount": 0}}
+2026-12-02T05:11:53.468000+00:00 2026/12/02/[$LATEST]036e5090619c4e7eaa8a20ce5d8d2bfe REPORT RequestId: 07b5118f-b2da-4171-b897-330705aaaff5	Duration: 4428.11 ms	Billed Duration: 4429 ms	Memory Size: 128 MB	Max Memory Used: 90 MB
 ```
 
 - 気づき・疑問：
