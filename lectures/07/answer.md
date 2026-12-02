@@ -106,12 +106,15 @@
 
 ### 実装 の記録
 
-<!-- 実装まで進んだら書きます。 -->
-
-- 変更したところと理由：
-- plan の差分（最後の行と、変わるリソース）：
-- 変更の前後の結果（同じ質問での違い）：
-- 戻し方と、戻した結果：
+- 変更したところと理由：`terraform.tfvars` の `model_id` を `us.amazon.nova-lite-v1:0` から `us.amazon.nova-micro-v1:0` に変えた（1か所）。小さいモデルにすると、答えの中身・トークン数・時間・料金がどう変わるかを見るため。tfvars の書き換えと plan・apply・ログの取り出しは Claude Code が行い、plan を見て apply してよいかは自分が決めた。
+- plan の差分（最後の行と、変わるリソース）：`Plan: 0 to add, 1 to change, 0 to destroy.` 変わるのは `aws_lambda_function.chat` の環境変数 `MODEL_ID`（`"us.amazon.nova-lite-v1:0" -> "us.amazon.nova-micro-v1:0"`）と、出力の `model_id` だけ。apply は `Resources: 0 added, 1 changed, 0 destroyed.` で、Lambda の設定を直接見ても `MODEL_ID` が nova-micro になっていた。
+- 変更の前後の結果（同じ質問での違い）：画面で会話をクリアしてから「東京の観光地を3つ、1行ずつ教えて」を送った。
+  - 変更前（nova-lite）：スカイツリー・浅草寺・原宿を、それぞれ2文くらいで説明。usage は入力 15・出力 155、`stopReason` は `end_turn`、REPORT の Duration は 3550.49 ms（Init Duration 344.23 ms つき）。
+  - 変更後（nova-micro）：「東京の観光地としては、東京タワー、浅草寺、ディズニーランドがあります。」の1文。usage は入力 15・出力 22、`end_turn`、Duration 2412.92 ms（Init Duration 330.71 ms つき）。ログの `Using model:` も `us.amazon.nova-micro-v1:0` になった。
+  - 1回あたりの料金（基礎の単価で計算）は lite 約 $0.000038、micro 約 $0.0000036 で、約10分の1。
+  - どちらも「1行ずつ」は守れていない（lite は長すぎ、micro は1文にまとめた）。中身にも誤りがあり、lite は浅草寺を「日本最古の寺院」としていて（東京最古が正しい）、原宿の説明に実在の確認できない店名が入っていた。micro はディズニーランドを東京の観光地に入れていた（千葉県浦安市）。安くて速い代わりに、答えが短く大まかになった。
+  - 時間はどちらもコールドスタート（Init Duration）込みの1回ずつなので、速さの差は目安にとどめる。
+- 戻し方と、戻した結果：`model_id` を `us.amazon.nova-lite-v1:0` に戻して plan（`Plan: 0 to add, 1 to change, 0 to destroy.`、`MODEL_ID` が micro → lite だけ）→ apply（`Resources: 0 added, 1 changed, 0 destroyed.`、出力の `model_id` が nova-lite）。
 
 ### 発展1 の記録
 
