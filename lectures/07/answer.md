@@ -120,24 +120,32 @@
 
 <!-- 発展1 まで進んだら書きます。API キーは書きません。 -->
 
-- 接続先と、使ったモデル：
+- 接続先と、使ったモデル：Gemini API（Google AI Studio の無料枠）、`gemini-3.5-flash-lite`。ログの `Using model:` と応答の `modelVersion` も `gemini-3.5-flash-lite` だった。
 - API の仕様（認証・リクエストとレスポンスの形）：
-- API キーの渡し方：
-- 観測した失敗と、その原因・修正の根拠：
-- 動作の結果（Lambda のログなど）：
-- 元に戻した結果（発展2 に進む場合。plan の最後の行と、ログの `Using model:`）：
+  - URL：`https://generativelanguage.googleapis.com/v1beta/models/<モデル名>:generateContent` に POST。認証はヘッダー `x-goog-api-key` に API キー。
+  - リクエスト：`contents` に会話を `{"role": "user" または "model", "parts": [{"text": ...}]}` で並べる（Bedrock の `assistant` は Gemini では `model`）。生成量の上限は `generationConfig.maxOutputTokens`（512）。
+  - レスポンス：回答は `candidates[0].content.parts[*].text`、止まった理由は `finishReason`、トークン数は `usageMetadata`（`promptTokenCount`・`candidatesTokenCount`）。parts には `thoughtSignature` という項目も入っていた。
+  - 最初に problem.md の curl で 1 回だけ送り（「桃太郎の話を3行で教えて」）、HTTP 200・0.98 秒、`finishReason` STOP、入力 9・出力 37 トークンを確かめた。答えは 1 文で、「3行で」の指示には従っていなかった。
+- API キーの渡し方：キーは AWS Secrets Manager のシークレット `simplechat/gemini-api-key` に入れ、Lambda には ARN だけを環境変数 `GEMINI_SECRET_ARN` で渡した。Lambda は実行時に `secretsmanager:GetSecretValue` で読む。IAM ポリシー（`aws_iam_role_policy.chat_lambda_gemini_secret`）で読めるのはこのシークレット 1 つだけ。コード・環境変数・Git・この answer.md にキーそのものは置いていない。
+- 観測した失敗と、その原因・修正の根拠：Lambda からの呼び出しでは、429・404・403 や空の回答は起きなかった。準備の段階では、Codespace に `GEMINI_API_KEY` が入っていなかった（12/2 に Codespace を作り直したため、Codespaces secret が未登録）。そのため、このターミナルだけで手入力してからシークレットを作った。
+- 動作の結果（Lambda のログなど）：plan は `Plan: 1 to add, 1 to change, 0 to destroy.`（シークレットを読む IAM ポリシーの追加と、`aws_lambda_function.chat` のコード・`MODEL_ID`・`GEMINI_SECRET_ARN` の更新）、apply は `Resources: 1 added, 1 changed, 0 destroyed.`。画面で「東京の観光地を3つ、1行ずつ教えて」を送ると「浅草（浅草寺）／東京タワー／東京スカイツリー」の 3 行が返った。ログは `Using model: gemini-3.5-flash-lite`、`finishReason` STOP、入力 13・出力 16 トークン、Duration 3622.66 ms（Init Duration 343.99 ms つき）、メモリ 92 MB。実装で比べた nova-lite（出力 155）・nova-micro（出力 22）と比べると、いちばん「1行ずつ」の指示どおりで、誤りもなかった。
+- 元に戻した結果（発展2 に進む場合。plan の最後の行と、ログの `Using model:`）：`git restore` で `index.py`・`lambda.tf` を戻し、`model_id` を nova-lite にして plan `Plan: 0 to add, 1 to change, 1 to destroy.`（IAM ポリシーの削除と Lambda の更新）→ apply `Resources: 0 added, 1 changed, 1 destroyed.`。画面で同じ質問を送ると、ログは `Using model: us.amazon.nova-lite-v1:0` だった。シークレット自体は片付けで削除する。
 
 ### 発展2 の記録
 
 <!-- 発展2 まで進んだら書きます。plan やログは、必要な部分を貼り付けてかまいません（アカウント ID・メールアドレスは伏せます。plan は STEP 3 の手順 5 のコマンドの結果から貼ります）。 -->
 
-- 2-1 判断の基準（Green を出す前に決めたもの）：
-- 2-1 Green の変更：
+- 2-1 判断の基準（Green を出す前に決めたもの）：problem.md の例をそのまま採用。① Green のエラーが 0 件 ② Green の応答時間（REPORT の Duration、コールドスタートの行は除く）が Blue の 2 倍を超えない ③ 回答が質問に沿っている。すべて満たせば切り替え、ひとつでも外れたら切り戻す。Green の件数が 3 件未満のときは、もう一度 30 回呼んでから判断する
+- 2-1 Green の変更：`terraform.tfvars` の `model_id` を `us.amazon.nova-micro-v1:0` に（1 か所。problem.md の例のとおり）。`stable_version = "1"`、`canary_weight = 0.1`。
 - 2-1 各段階の plan の最後の行（エイリアス化・カナリア・切り替え・切り戻し）：
-- 2-1 カナリアの結果（バージョンごとの回数、ログで見た違い）：
-- 2-1 切り替えたか、切り戻したか、その理由：
-- 2-1 切り戻しにかかった時間：
-- 2-1 Terraform を通さずに切り戻したときの plan と、どちらにそろえたか：
+  - エイリアス化：`Plan: 3 to add, 3 to change, 2 to destroy.`（最初のバージョンは 1）
+  - カナリア：`Plan: 0 to add, 2 to change, 0 to destroy.`（`MODEL_ID` lite→micro と新しいバージョン 2、エイリアスに `routing_config`）
+  - 切り替え：`Plan: 0 to add, 1 to change, 0 to destroy.`（`function_version = "1" -> "2"`、`routing_config` が消える）
+  - 切り戻し：`Plan: 0 to add, 1 to change, 0 to destroy.`（`function_version = "2" -> "1"`）
+- 2-1 カナリアの結果（バージョンごとの回数、ログで見た違い）：エイリアス `live` を 30 回呼んで、バージョン 1 が 27 回、バージョン 2 が 3 回。ログでは、バージョン 1 は `Using model: us.amazon.nova-lite-v1:0`、バージョン 2 は `us.amazon.nova-micro-v1:0`。Duration はコールドスタートの行を除いて、バージョン 1 が平均 779.9 ms（26 件、435.55〜1599.91 ms）、バージョン 2 が平均 495.3 ms（2 件、487.84・502.82 ms）。コールドスタートの行は 2575.15 ms と 2376.78 ms。エラーはどちらも 0 件。「Hello」への答えはどちらも「Hello! How can I assist you today? ...」で始まり、出力は lite 50〜51、micro 31〜32 トークン（`stopReason` はどちらも `end_turn`）。
+- 2-1 切り替えたか、切り戻したか、その理由：Green は 3 件で、基準の「3 件未満なら呼び直す」には当たらない。エラー 0 件、応答時間は Blue より短く（2 倍以内）、答えも質問に沿っていたので、基準のとおり切り替えた。切り替えたあとに 10 回呼ぶと、10 回ともバージョン 2 だった。そのあと、手順 6 の練習として切り戻した（5 回とも 1）。基準に照らした判定と plan・apply は Claude Code が行い、自分は「進めて」と指示した。
+- 2-1 切り戻しにかかった時間：Terraform では plan 16.9 秒 ＋ apply 12.3 秒で約 29 秒（`time` で計測。tfvars を書き換える時間は含まない）。AWS CLI の `update-alias` は 1.7 秒。
+- 2-1 Terraform を通さずに切り戻したときの plan と、どちらにそろえたか：`aws lambda update-alias --function-version 2` のあと `terraform plan` を実行すると `function_version = "2" -> "1"`、`Plan: 0 to add, 1 to change, 0 to destroy.` と、実物とコードのずれが出た。コード（`stable_version = "1"`）にそろえて apply し、もう一度 plan して `No changes.` になったことを確かめた。考察：【本人】
 - 2-2 使った AI と、指示（貼り付け）：
 - 2-2 ① デプロイの報告と、自分の判断：
 - 2-2 ② カナリアの状況の報告と、自分の判断：
