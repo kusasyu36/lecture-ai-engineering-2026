@@ -77,8 +77,8 @@
 
 <!-- 基礎・実装・発展1・発展2の順に進め、できたところまで書いて提出します。 -->
 
-- どこまで進んだか：基礎 / 実装 / 発展1 / 発展2
-- やったこと：
+- どこまで進んだか：発展2（2-1・2-2 とも）まで
+- やったこと：基礎（AWS にデプロイし、公開範囲・構成・月額試算）→ 実装（model_id を nova-micro に変えて比べ、戻した）→ 発展1（接続先を Gemini API に変えて動かし、戻した）→ 発展2-1（エイリアスで nova-micro の Green を 10% 流し、切り替え・切り戻し、CLI で直接戻したときのずれを確認）→ 発展2-2（maxTokens 16 の Green を Copilot に出させ、3 か所で承認して切り戻した）
 - 基礎の記録（動作・公開範囲・構成・月額試算。実装・発展1・発展2 は下の欄に書きます）：
   - 動作：2026-12-02 05:11（UTC）に画面から 2 回質問した。ログの `Using model:` は 2 回とも `us.amazon.nova-lite-v1:0`。usage は 1 回目が入力 7・出力 484 トークン、2 回目が入力 502・出力 512 トークン（2 回目は前の会話も入力に入るので入力が増えた。出力は上限の 512 に達し、`stopReason` は `max_tokens`）。REPORT の実行時間は 5359.98 ms と 4428.11 ms、メモリは 128 MB のうち 90 MB を使用。
   - 公開範囲：
@@ -102,7 +102,10 @@
     - 会話が続くと前のやりとりも入力に入るので、入力トークンは回を追うごとに増える。出力は上限 512 で頭打ちになるので、長い会話ほど入力の分が効いてくる。
     - Lambda・API Gateway・CloudFront・S3・Cognito・CloudWatch Logs の料金はこの金額に入っていない（無料枠を使う前の金額は別に確かめる）。
 - AI ツールを使った箇所と、自分で確かめた範囲：
-- 気づき・疑問：
+  - Claude Code（AI）：発展1・発展2-1 のパッチ作成、Codespace のターミナル操作（plan・apply・ログの取得・30 回の呼び出しと集計）、料金表での単価の確認、この answer.md の事実の欄の下書き。2-2 では Copilot の報告と plan・ログの照らし合わせ。
+  - GitHub Copilot（AI）：発展2-2 の作業（Green の変更・plan・apply・確認）。
+  - 自分で決めた・確かめたこと：apply してよいか（plan を見せてもらってから「はい」。発展2-1 の後半は「進めて」とまとめて任せた）、判断の基準と Green の選び方（problem.md の例から選んだ）、2-2 の 3 回の承認、考察と気づきの言葉、基礎・実装での画面でのログインと質問。
+- 気づき・疑問：コード（Terraform）で AWS を動かすと、何が変わるかを plan で先に見てから決められるのが安心だった。
 
 ### 実装 の記録
 
@@ -145,12 +148,36 @@
 - 2-1 カナリアの結果（バージョンごとの回数、ログで見た違い）：エイリアス `live` を 30 回呼んで、バージョン 1 が 27 回、バージョン 2 が 3 回。ログでは、バージョン 1 は `Using model: us.amazon.nova-lite-v1:0`、バージョン 2 は `us.amazon.nova-micro-v1:0`。Duration はコールドスタートの行を除いて、バージョン 1 が平均 779.9 ms（26 件、435.55〜1599.91 ms）、バージョン 2 が平均 495.3 ms（2 件、487.84・502.82 ms）。コールドスタートの行は 2575.15 ms と 2376.78 ms。エラーはどちらも 0 件。「Hello」への答えはどちらも「Hello! How can I assist you today? ...」で始まり、出力は lite 50〜51、micro 31〜32 トークン（`stopReason` はどちらも `end_turn`）。
 - 2-1 切り替えたか、切り戻したか、その理由：Green は 3 件で、基準の「3 件未満なら呼び直す」には当たらない。エラー 0 件、応答時間は Blue より短く（2 倍以内）、答えも質問に沿っていたので、基準のとおり切り替えた。切り替えたあとに 10 回呼ぶと、10 回ともバージョン 2 だった。そのあと、手順 6 の練習として切り戻した（5 回とも 1）。基準に照らした判定と plan・apply は Claude Code が行い、自分は「進めて」と指示した。
 - 2-1 切り戻しにかかった時間：Terraform では plan 16.9 秒 ＋ apply 12.3 秒で約 29 秒（`time` で計測。tfvars を書き換える時間は含まない）。AWS CLI の `update-alias` は 1.7 秒。
-- 2-1 Terraform を通さずに切り戻したときの plan と、どちらにそろえたか：`aws lambda update-alias --function-version 2` のあと `terraform plan` を実行すると `function_version = "2" -> "1"`、`Plan: 0 to add, 1 to change, 0 to destroy.` と、実物とコードのずれが出た。コード（`stable_version = "1"`）にそろえて apply し、もう一度 plan して `No changes.` になったことを確かめた。考察：【本人】
-- 2-2 使った AI と、指示（貼り付け）：
-- 2-2 ① デプロイの報告と、自分の判断：
-- 2-2 ② カナリアの状況の報告と、自分の判断：
-- 2-2 ③ 切り替えの報告と、自分の判断：
+- 2-1 Terraform を通さずに切り戻したときの plan と、どちらにそろえたか：`aws lambda update-alias --function-version 2` のあと `terraform plan` を実行すると `function_version = "2" -> "1"`、`Plan: 0 to add, 1 to change, 0 to destroy.` と、実物とコードのずれが出た。コード（`stable_version = "1"`）にそろえて apply し、もう一度 plan して `No changes.` になったことを確かめた。考察：急ぐときはコマンドで直接戻すと速い（1.7 秒）が、すぐ Terraform のコードも直さないと、次の apply で元に戻ってしまう。
+- 2-2 使った AI と、指示（貼り付け）：Codespace の VS Code に入っている GitHub Copilot（エージェント、Copilot Free。モデルは Copilot Fusion、許可は Manual permissions＝コマンドごとに確認）。指示は problem.md の例をもとに、Green と基準を 2-1 と変えたもの（下に貼り付け）。途中で Codespace が自動停止してセッションが消えたので、③の apply だけ新しいセッション（モデル Auto、Default permissions）で続きを頼んだ。
+  ```text
+  simplechat の Lambda を、エイリアス live の重み付けで Blue/Green に切り替える作業を手伝ってください。
+  作業するディレクトリは simplechat/terraform です。手順は lectures/07/problem.md の「2-1」と同じです。
+  今はエイリアス live がバージョン 1 を指しています（terraform.tfvars は stable_version = "1"、canary_weight = 0）。
+  新しいターミナルでは export AWS_PROFILE=lecture-practical-ai-engineering を最初に実行してください。
+
+  Green の変更：simplechat/lambda/index.py の maxTokens を 16 にする（わざと小さくして、回答が途中で切れる Green にする）。canary_weight は 0.1 にする。
+  判断の基準：エラーが 0 件、応答時間が Blue の 2 倍を超えない（コールドスタートの行は除く）、回答が途中で切れない（ログの stopReason が max_tokens でない）。Green が 3 件未満なら、もう一度 30 回呼んでから判断する。
+
+  次のルールを必ず守ってください。
+  - 次の 3 か所では作業を止めて報告し、私が「承認」と書くまで先に進まない
+    1. Green を出す terraform apply の前（plan の結果を報告する）
+    2. カナリアの確認のあと（バージョンごとの回数・エラー・応答時間を表にし、切り替えか切り戻しかを、理由とともに提案する）
+    3. 切り替え（または切り戻し）の terraform apply の前
+  - terraform apply には、私が承認した plan のファイルだけを渡す。-auto-approve は使わない
+  - terraform destroy、terraform state のコマンド、force-unlock、AWS の設定の変更はしない
+  - 変更してよいファイルは terraform.tfvars と、Green の変更に必要なファイルだけ
+  - アカウント ID・メールアドレス・トークンを報告に書かない
+  - 分からないこと、想定と違うことがあれば、推測で進めずに止めて質問する
+  ```
+- 2-2 ① デプロイの報告と、自分の判断：Copilot は index.py の maxTokens を 16、tfvars の canary_weight を 0.1 にして plan を作った。最初に day7.tfplan という名前で保存しようとしたが、同じ名前のファイルが残っていたので、上書きせずに止まって「day7-green.tfplan で作ってよいか」と聞いてきた。報告は「plan 0 to add, 2 to change, 0 to destroy、aws_lambda_function.chat のコード更新と新バージョン、aws_lambda_alias.live の 10% routing、削除・置き換えなし、apply はまだ」。Claude Code に plan ファイルそのもの（terraform show）と照らし合わせてもらい、同じだったので「承認」した。
+- 2-2 ② カナリアの状況の報告と、自分の判断：30 回呼んで Blue（バージョン 1）24 回、Green（バージョン 4）6 回。両方の最初の 1 回をコールドスタートとして除き、Green の応答時間は Blue の約 0.64 倍で基準内。ただし Green は 6 回すべて stopReason が max_tokens（回答が途中で切れた）で基準を満たさないので「切り戻し」を提案してきた。Claude Code がログそのものを数えると、Blue 24 回は全部 end_turn、Green 6 回は全部 max_tokens、エラー 0 件で報告と一致したので、提案どおり「承認」した。
+- 2-2 ③ 切り替えの報告と、自分の判断：切り戻しの plan（day7-rollback.tfplan、0 to add, 1 to change, 0 to destroy、aws_lambda_alias.live からバージョン 4 への 10% の振り分けを消すだけ）を報告してきた。Claude Code に plan ファイルと照らし合わせてもらってから「承認」した。apply の途中で Codespace が自動停止し、apply は行われていなかった。新しいセッションで「承認済みの day7-rollback.tfplan だけを apply して確かめて」と頼み、apply（0 added, 1 changed, 0 destroyed）→ live を 30 回呼んで全部バージョン 1、エラー 0 件という報告を受けた。Claude Code が取ったログでもバージョン 1 が 30 回だったので完了とした。
 - 2-2 AI の誤り・ルールに反した動き、自分で行った 2-1 との違い：
+  - AI の誤り：今回の Copilot は、心配していた「エラーの数だけ見て stopReason を見落とす」ことはなく、自分から stopReason を数えて切り戻しを提案した。ルールに反した動き（承認前の apply、-auto-approve、ID の記載）も見なかった。plan ファイルの名前が重なったときに、上書きせずに止まって聞いてきた。
+  - 自分の側の反省：最初に、コマンドの中身を読まずに Allow を 6 回ほど続けて押してしまった（あとで確かめると、ファイルの読み書きとアカウントの確認だけで、apply はなかった）。「実行の確認が出るたびにコマンドを読む」という決まりを守れていなかった。
+  - 2-1 との違い：2-1 は自分（と Claude Code）がコマンドを打ち、判定も基準に照らして出した。2-2 は AI が手を動かし、自分は 3 か所の報告と plan・ログを読んで決めるだけだったが、報告をうのみにせず plan とログを別に見る手間は残った（今回はその照らし合わせを Claude Code に頼んだ）。途中で Codespace が止まると AI のセッションが消えるので、「どこまで済んだか」を実物（エイリアスの状態）で確かめ直す必要があった。
+  - 気づいたこと：AI は思ったより賢かったが、報告が正しいかは自分では確かめきれなかった。
 
 ## 片付け
 
